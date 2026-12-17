@@ -18,9 +18,10 @@ primary path parameter.
 ## Slug conventions
 
 - All lowercase
-- Hyphens for multi-word metros (none today; reserved for future expansion)
+- Multi-word names use underscores (no slug in code uses a hyphen)
 - No accents, no special characters
-- Examples: `nyc`, `la`, `dc`, `sf`, `fortworth`, `sanantonio`
+- Examples: `nyc`, `la`, `dc`, `sf`, `fort_worth`, `san_antonio` (checked
+  against the source registry at pipeline main `98fadd00`, 2026-12-17)
 
 A slug that returns `404` from the cohort distribution endpoint means the
 metro is either DEPLOY-PENDING (in production-ingest queue) or not in

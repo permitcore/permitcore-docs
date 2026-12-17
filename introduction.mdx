@@ -1,12 +1,16 @@
 ---
 title: "Welcome to PermitCore"
-description: "Refreshed-nightly US building-permit data with field-level provenance and a canonical 23-segment taxonomy."
+description: "US building-permit data from government sources, read daily or weekly per source, with source links, field-level data-quality flags and a canonical 26-segment taxonomy."
 ---
 
-PermitCore is a building-permit data platform. The API ships **nightly-refreshed**
-permits across **36 US metros** today,
-with cohort classification, parcel-joined geometry where available, and field-level
-data-quality flags inline on every row.
+PermitCore is a building-permit data platform. As of 2026-12-17 the API serves
+permits from **81 government jurisdictions** in **66 US metros** (35 of them
+with published segment pages on permitcore.io; live figures on
+<a href="https://permitcore.io/coverage">permitcore.io/coverage</a>).
+Most sources are read daily and some weekly; see
+[Data freshness](/concepts/data-freshness). Rows carry segment classification
+where the permit is in the classified slice, geocoded locations where
+available, and field-level data-quality flags where the flag rules have run.
 
 This documentation covers the public **`v1` HTTP API** at `https://api.permitcore.io`.
 
@@ -14,9 +18,9 @@ This documentation covers the public **`v1` HTTP API** at `https://api.permitcor
 
 <CardGroup cols={2}>
   <Card title="Permits (list + filter)" icon="database" href="/api-reference/permits">
-    `GET /v1/permits?jurisdiction=&cohort=&issued_after=&per_page=&page=` — the
+    `GET /v1/permits?jurisdiction=&issued_after=&per_page=&page=` — the
     core endpoint and your first call: paginated permit rows with field-level
-    DQ flags.
+    DQ flags. Filter by segment on `/v1/permits/target?target_segment=`.
   </Card>
   <Card title="Cohort distribution" icon="chart-pie" href="/api-reference/jurisdictions/cohort-distribution">
     `GET /v1/jurisdictions/{slug}/cohorts/distribution` — per-jurisdiction

@@ -1,6 +1,6 @@
 ---
 title: "Cohorts"
-description: "The canonical 23-cohort taxonomy that PermitCore's pipeline classifies every permit into."
+description: "The canonical 26-segment taxonomy PermitCore classifies permits into, and how precision is certified per jurisdiction and segment."
 ---
 
 <Note>
@@ -10,12 +10,15 @@ endpoint keep the name **`cohort`** (e.g. the `cohort` field on a permit, the
 "cohort" (API) are interchangeable.
 </Note>
 
-Every permit ingested by PermitCore is classified into one of **23 canonical
-segments**. Segments are the primary axis for slicing the dataset — by use
+Permits in PermitCore's classified slice are assigned to **at most one of 26
+canonical segments**; some carry none (see the NULL bucket on the
+[distribution endpoint](/api-reference/jurisdictions/cohort-distribution)).
+The list below matches `CANONICAL_TARGET_SEGMENTS` in the pipeline code
+(main `98fadd00`, 2026-12-17). Segments are the primary axis for slicing the dataset — by use
 type (commercial / residential / industrial / civic) crossed with scope
 (new construction / alteration / demolition / MEP / etc.).
 
-## The 23 canonical cohorts
+## The 26 canonical segments
 
 | Slug | Display name | What it covers |
 |------|--------------|----------------|
@@ -23,6 +26,7 @@ type (commercial / residential / industrial / civic) crossed with scope
 | `civic` | Civic Construction | Public buildings — schools, libraries, transit, government facilities |
 | `commercial_alteration` | Commercial Alteration | Tenant improvements, additions, alterations, AND commercial roofing/envelope work |
 | `commercial_demolition` | Commercial Demolition | Commercial teardowns + structural demolition + abatement |
+| `commercial_fire_protection` | Commercial Fire Protection | Sprinklers, standpipes, alarms + suppression on commercial buildings |
 | `commercial_hvac` | Commercial HVAC | Commercial heating / ventilation / AC — rooftop units, chillers, mechanical replacements |
 | `commercial_mep` | Commercial MEP | Commercial mechanical, electrical, plumbing systems |
 | `commercial_new` | Commercial New Construction | Ground-up commercial — offices, retail, mixed-use |
@@ -31,10 +35,12 @@ type (commercial / residential / industrial / civic) crossed with scope
 | `commercial_signage` | Commercial Signage Permits | Wall-mounted, monument, illuminated signs at commercial properties |
 | `industrial_new` | Industrial New Construction | Warehouses, distribution, manufacturing, data centers |
 | `multifamily_alteration` | Multifamily Alteration | Apartment + condo alterations, renovations, envelope work |
-| `multifamily_mep` † | Multifamily MEP | Multifamily mechanical, electrical, plumbing systems |
+| `multifamily_fire_protection` | Multifamily Fire Protection | Sprinklers, standpipes, alarms + suppression on apartment and condo buildings |
+| `multifamily_mep` | Multifamily MEP | Multifamily mechanical, electrical, plumbing systems |
 | `multifamily_new` | Multifamily New Construction | Ground-up apartments + condos — 5+ units, R-2 occupancy |
 | `residential_alteration` | Residential Alteration | Single-family renovations, additions, kitchen/bath remodels |
 | `residential_demolition` | Residential Demolition | Single-family teardowns + accessory-structure demolition |
+| `residential_fire_protection` | Residential Fire Protection | Sprinklers, alarms + suppression on single-family and small residential |
 | `residential_foundation_only` | Residential Foundation-Only | Foundation-only filings — early-phase residential construction |
 | `residential_mep` | Residential MEP | Residential mechanical, electrical, plumbing — incl. solar PV |
 | `residential_new_sf` | Residential New (Single-Family) | Ground-up single-family homes — detached residential construction |
@@ -43,34 +49,48 @@ type (commercial / residential / industrial / civic) crossed with scope
 | `storage_residential` | Residential Energy Storage | Residential battery / energy-storage (BESS) installs |
 | `temporary_construction_support` | Temporary Construction Support | Scaffolding, hoists, sidewalk sheds, temporary fencing |
 
-<Note>
-**† `multifamily_mep` is a newer cohort — filterable and populated, but narrower and not yet certified.** It returns real data, but it is **not yet held to the ≥99% classification-precision bar** the other 22 segments meet. Today it's classified in **3 metros** (primarily Austin — ~72% of rows — plus New York City and Norfolk), and its filings are **largely historical** (no new filings in the trailing 30-day window at the time of writing). Filter by it knowingly: expect metro-narrow, historical results, not the breadth or certified precision of the core segments. The other 22 are the established, site-certified set.
-</Note>
+## Classification precision
+
+Precision is certified **per jurisdiction and segment**, not for a segment as
+a whole. A membership is certified when a measured sample is large enough
+that the lower bound of its 95% confidence interval clears 99%.
+
+In the status map published 2026-12-17 12:27 UTC, of **1,872**
+jurisdiction-segment memberships across 144 jurisdictions:
+
+| Status | Memberships |
+|--------|-------------|
+| Certified (lower bound ≥ 99%) | 52 |
+| Measured, indeterminate (interval spans 99%) | 37 |
+| Measured below 99% | 3 |
+| Attested, not measured on a sample | 10 |
+| Not yet measured | 1,770 |
+
+Most memberships are therefore not yet measured. Each membership's status,
+sample size and interval are on
+<a href="https://permitcore.io/methodology/certification">permitcore.io/methodology/certification</a>.
+`multifamily_mep` became filterable on 2026-07-20 (see the
+[changelog](/changelog)).
 
 ## What's NOT split out today
 
-The current cohort taxonomy intentionally **rolls up** several specialty
-categories that other systems sometimes split:
+These categories have no segment of their own:
 
 - **Roofing** — folded into `commercial_alteration` or `residential_alteration` depending on the property
-- **HVAC** — folded into `commercial_mep` or `residential_mep`
-- **Solar** — folded into `residential_mep` (residential solar PV) or `commercial_alteration` / `commercial_mep` (commercial solar)
-- **Fire-protection / sprinkler** — folded into `commercial_mep` / `residential_mep`
+- **Residential HVAC** — no segment of its own (commercial HVAC is `commercial_hvac`)
+- **Commercial solar** — no segment of its own (residential solar is `solar_residential`)
 - **Data center** — folded into `industrial_new`
 
-These are on the data-pipeline roadmap as future sub-cohort splits. For
-now, query the rolled-up parent and filter downstream by permit-type
+For these, query the parent segment and filter downstream by permit-type
 keywords.
 
 ## Cohort assignment
 
-Cohort tags are emitted by PermitCore's LLM-1 classifier per permit. Tags
-are deterministic per permit (same input → same cohort) and improve over
-time as the classifier is fine-tuned on operator-validated labels. A
-per-permit `/v1/permits/{id}/explanation` endpoint surfacing the
-classifier's reasoning is on the roadmap.
-
-Every permit has exactly one cohort. No multi-label.
+Segments are assigned by PermitCore's classification pipeline. A permit has
+at most one segment (no multi-label); some permits in the classified slice
+have none. How precise the assignment is, per jurisdiction and segment, is
+in [Classification precision](#classification-precision) above.
+Classification changes are listed in the [changelog](/changelog).
 
 ## Querying by cohort
 
@@ -84,6 +104,6 @@ curl "https://api.permitcore.io/v1/jurisdictions/nyc/cohorts/distribution" \
 See [Cohort distribution endpoint →](/api-reference/jurisdictions/cohort-distribution)
 for the full response shape.
 
-The [permit-listing endpoint](/api-reference/permits)
-(`/v1/permits?cohort=…&jurisdiction=…`) lets you paginate the rows
-backing each count.
+The [segment-filtered listing](/api-reference/permits#the-v1permitstarget-variant)
+(`/v1/permits/target?target_segment=…&jurisdiction=…`) lets you paginate
+the rows backing each count.

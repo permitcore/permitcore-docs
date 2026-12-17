@@ -26,7 +26,7 @@ Your key authenticated successfully, but the endpoint requires a scope (e.g. `qu
 
 ## How to fix
 
-Create or request a key with the required scope from [permitcore.io/account/api-keys](https://permitcore.io/account/api-keys), or contact support if you believe your tier should include it. This is not retryable with the same key.
+Keys created at [permitcore.io/account/api-keys](https://permitcore.io/account/api-keys) carry the `query` scope only. Endpoints that need another scope — every `/v1/exports` route needs `export` — cannot be called with a self-serve key on any tier; email us if you need one. This is not retryable with the same key.
 
 **Not retryable** — fix the request before resubmitting; retrying unchanged returns the same error.
 

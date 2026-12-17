@@ -8,25 +8,25 @@ permits from. Identified by a lowercase URL-safe slug (`nyc`, `la`, `houston`).
 
 ## Coverage today
 
-PermitCore serves **93 live jurisdictions** today — the top US cities and
-counties by permit volume, grouping into roughly **60 metropolitan areas**
-(CBSA) — with expansion following a defined coverage roadmap.
+As of 2026-12-17 (figures derived for permitcore.io from the data we hold;
+live values on <a href="https://permitcore.io/coverage">permitcore.io/coverage</a>):
 
-These are two numbers on **two different axes** — label them, don't conflate them:
+- **81 government jurisdictions** — the distinct jurisdictions that make up
+  the queryable metros below. A `jurisdiction` (a city/county slug like
+  `nyc`) is the primary `jurisdiction=` filter unit.
+- **66 metros queryable by API**, of which **35** have published segment
+  pages on permitcore.io, and 30 have raw permit data live with
+  classification still in progress. These are PermitCore's own metro
+  groupings, not a count of Census CBSAs (the `metro_cbsa` filter below
+  uses CBSA codes).
 
-- **93 live jurisdictions** — the sources we actively serve and keep current. This
-  is a *curated* figure, not a raw catalog count: it's the set admitted to
-  production minus feeds that have gone fully stale, so it reflects what actually
-  returns fresh data rather than every source ever onboarded. A `jurisdiction`
-  (a city/county slug like `nyc`) is the primary `jurisdiction=` filter unit.
-- **~60 metropolitan areas** — the distinct CBSA metro areas those jurisdictions
-  roll up into (the axis the `metro_cbsa` filter uses). Several jurisdictions can
-  share one CBSA, so ~60 metro areas span the 93 jurisdictions — the coarser,
-  coverage-breadth view.
+The pipeline code holds sources for more jurisdictions (167) than the API
+serves; a jurisdiction is counted above only once it composes a queryable
+metro.
 
 | Status | What this means |
 |--------|-----------------|
-| `MAPPED` | Full ingest active. Refreshed nightly. Segment classification + DQ flags inline. Parcel-joined geometry where the metro publishes it. API requests return real production data. |
+| `MAPPED` | Ingest active, on the source's schedule (daily for most sources, weekly for some; see [Data freshness](/concepts/data-freshness)). Segment classification + DQ flags inline. API requests return real production data. |
 | `DEPLOY-PENDING` | Ingest code merged but not yet running in production for this metro. No live data yet; the cohort-distribution endpoint returns `404` for these slugs. |
 
 The **authoritative, always-current metro/jurisdiction list is the live
@@ -52,10 +52,11 @@ the `/target` and rollup surfaces.
 ## Status meanings
 
 ### MAPPED
-The metro's full permit feed is ingested nightly, classified to the canonical
-segment taxonomy, DQ-flagged at the field level, and parcel-joined to PLUTO or
-the local equivalent where available. API requests against a MAPPED metro
-return real production data.
+The metro's permit feed is ingested on the source's schedule (daily for most
+sources, weekly for some), classified to the canonical segment taxonomy and
+DQ-flagged at the field level. Parcel identifiers appear where the source or
+a parcel layer provides them; the nested `pluto` parcel object is NYC only.
+API requests against a MAPPED metro return real production data.
 
 ### SOURCE
 Bronze ingest is active — raw permits are flowing into PermitCore — but
@@ -67,8 +68,7 @@ is preserved for future bronze-ingest metros on their way to MAPPED.
 ### DEPLOY-PENDING
 The ingest pipeline code is merged but not yet running in production for
 this metro. API requests return no data; the cohort distribution endpoint
-returns `404` for these slugs. ETA: coming soon — pipeline pings per-metro
-on ship.
+returns `404` for these slugs. We do not publish dates for these.
 
 ## Slug list
 
@@ -81,6 +81,6 @@ PermitCore has data for.
 
 ## Related
 
-- [Cohorts](/concepts/cohorts) — the canonical segment taxonomy that classifies every permit
-- [Data freshness](/concepts/data-freshness) — nightly refresh cadence + `as_of_utc` interpretation
+- [Cohorts](/concepts/cohorts) — the canonical segment taxonomy
+- [Data freshness](/concepts/data-freshness) — refresh cadence per source + `as_of_utc` interpretation
 - [Data licensing](/concepts/data-licensing) — commercial-use terms + attribution

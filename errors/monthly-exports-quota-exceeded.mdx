@@ -26,7 +26,7 @@ Your key exhausted its exported-rows ceiling for the trailing 30-day window. The
 
 ## How to fix
 
-Monthly export quota restores progressively as usage ages out of the 30-day window; `reset_at` marks the next freed slot. Upgrade for a higher ceiling (Pro exports are unlimited). See [Rate limits](/concepts/rate-limits).
+Monthly export quota restores progressively as usage ages out of the 30-day window; `reset_at` marks the next freed slot. This quota applies only to keys that carry the `export` scope; self-serve keys do not (see [Exports](/api-reference/exports)). Email us about a higher ceiling. See [Rate limits](/concepts/rate-limits).
 
 **Retryable** — retry with exponential backoff (respect `Retry-After` on `429`/`503`).
 

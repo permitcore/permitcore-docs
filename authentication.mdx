@@ -8,18 +8,19 @@ include an `Authorization: Bearer <your-key>` header.
 
 ## Key format
 
-API keys are opaque strings prefixed with `pk_` (production) or `pk_test_`
-(future test mode). Treat the entire string as secret.
+API keys are opaque strings of the form `pc_live_` followed by 32 hex
+characters. The first 16 characters (e.g. `pc_live_a1b2c3d4`) are the key's
+prefix, shown in the dashboard to identify it. Treat the entire string as
+secret.
 
 ```
-pk_live_a1b2c3d4e5f6...   ← live key, never commit
-pk_test_a1b2c3d4e5f6...   ← test key (future), never commit
+pc_live_a1b2c3d4e5f6...   ← live key, never commit
 ```
 
 ## Header convention
 
 ```http
-Authorization: Bearer pk_live_a1b2c3d4e5f6...
+Authorization: Bearer pc_live_a1b2c3d4e5f6...
 Accept: application/json
 ```
 
@@ -32,8 +33,11 @@ The `Accept` header is recommended but optional — responses default to JSON.
 3. Your active key is shown once at creation — copy it then; we don't store
    it in plain text after the initial display
 
-Keys can be created either at signup (auto-issued first key) or
-programmatically via [`POST /v1/keys`](/api-reference/keys#post-v1keys-create-a-key).
+Keys can be created either at signup (auto-issued first key) or via
+[`POST /v1/keys`](/api-reference/keys#post-v1keys-create-a-key), which is
+authenticated by your signed-in account session, not by an API key. Every
+self-serve key carries the `query` scope only (see
+[Scopes](/api-reference/keys#scopes)).
 Rotation is supported via [`DELETE /v1/keys/{prefix}`](/api-reference/keys#delete-v1keysprefix-revoke-a-key)
 followed by a fresh create.
 
