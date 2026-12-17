@@ -37,7 +37,7 @@ variant via `target_segment`.
 | `contractor_canonical_id` | integer         | Filter to one canonical contractor. |
 | `parcel_key`              | string          | Filter to one parcel. |
 | `apn`                     | string          | Filter to one parcel by its raw assessor parcel number; pair with `jurisdiction`. |
-| `q`                       | string          | Free-text search (contractor / owner). Min 3 chars. Where an owner name is withheld (see [Personal data](#personal-data)), `q` does not match it. |
+| `q`                       | string          | Free-text search (contractor / owner). Min 3 chars. |
 | `contractor`              | string          | Substring match on `contractor_name` only. Min 3 chars. |
 | `zip`                     | string          | One 5-digit ZIP (also matches ZIP+4). |
 | `brand`                   | string          | Comma-separated brand slugs. Returns permits where a named brand was **detected** in text we hold: a detected subset, not a census of installations. |
@@ -206,23 +206,6 @@ The list-endpoint shape (`PermitResponse`, pipeline main `98fadd00`,
 
 Most fields are **nullable** — coverage varies by jurisdiction and by upstream record completeness.
 
-### Personal data
-
-- Names (`applicant_name`, `contractor_name`, `architect_name`,
-  `engineer_name`, `owner_name`) are served **as filed** by the government
-  source. We do not verify them.
-- Some fields are withheld and never served: an owner's phone and mailing
-  address carried in `description_extracted`, the parcel owner's name where
-  a source carries it beside the filed owner, and contact name and address
-  keys for jurisdictions where the source does not say whose contact they
-  are. Where `owner_name` may be the parcel owner rather than the owner
-  named on the filing, it is served as `null` and `q` does not match it.
-- Free-text descriptions are as filed. Email addresses inside
-  `description_raw`, `description_extracted` and `description_llm_enriched`
-  are masked when served.
-  Phone numbers inside descriptions are currently served as filed.
-- Use of personal data is limited by the Terms; see
-  [Data licensing](/concepts/data-licensing).
 
 ### Enrichment field semantics
 
