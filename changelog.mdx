@@ -3,6 +3,20 @@ title: "Changelog"
 description: "Versioned release notes for the PermitCore API + docs site."
 ---
 
+## Pending — `updated_since` means "a value changed", not "we read it again"
+
+Lands with pipeline PR #2045; the date is set when that change is live.
+
+- `GET /v1/permits?updated_since=X` filters `last_changed_at > X`: a stored
+  field's value changed after `X`. It filtered `last_seen_at`, which moves
+  every time we read a record, so a re-read with identical values came back
+  as an update (the 2026-12-14 NYC notice below is that effect).
+- A client that feeds back `last_seen_at` misses nothing; `last_changed_at`
+  is the recommended cursor.
+- Limit: geocoding, LLM reclassification, contractor enrichment and privacy
+  removals are not counted as changes. See
+  [The change feed](/api-reference/permits#the-change-feed-updated_since).
+
 ## 2026-12-17 — Docs corrections: exports, cadence, precision, counts
 
 These pages said things the API and our measurements do not support. Each
