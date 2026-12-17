@@ -32,7 +32,7 @@ variant via `target_segment`.
 | `bbox`                    | string          | `minLon,minLat,maxLon,maxLat` bounding box. |
 | `min_valuation`           | integer         | Minimum `valuation_usd`. |
 | `has_extracted`           | boolean         | Only rows with LLM-extracted enrichment. |
-| `updated_since`           | ISO 8601 date-time | Rows changed since a timestamp (delta sync). |
+| `updated_since`           | ISO 8601 date-time | Permits with a stored field whose value changed after this instant (`last_changed_at`), strictly after; a change-feed cursor. A re-read with identical values does not count. Four kinds of change are not counted; see [The change feed](#the-change-feed-updated_since). |
 | `first_seen_after`        | ISO 8601 date-time | Only permits that first entered PermitCore after this instant (`effective_first_seen_at`); a new-permit cursor. |
 | `contractor_canonical_id` | integer         | Filter to one canonical contractor. |
 | `parcel_key`              | string          | Filter to one parcel. |
@@ -47,6 +47,23 @@ variant via `target_segment`.
 | `page`                    | integer         | 1-indexed page number (offset pagination). |
 | `per_page`                | integer         | Page size; 1–500. |
 | `cursor`                  | string          | Opaque keyset cursor for deep paging — see [Pagination](#pagination). When supplied, `page` is ignored. |
+
+### The change feed: `updated_since`
+
+`updated_since=X` returns the permits with a stored field whose **value changed** after `X`
+(the `last_changed_at` field), strictly after. Feed the largest `last_changed_at` you
+received back into the next poll. `last_seen_at` moves every time we read a record, changed
+or not; it is not what this filter uses, so a re-read with identical values is not returned.
+
+**Limit.** Four kinds of change move neither timestamp, so the feed does not return the
+permit for them:
+
+1. **Geocoding**: coordinates filled in or corrected after the source read.
+2. **LLM reclassification**: a permit type or category reassigned by the classification job.
+3. **Contractor enrichment**: contractor name or licence filled in from a licence file.
+4. **Privacy removals**: a field withheld or blanked on request.
+
+To pick these up, re-read the permits you hold by id on a schedule.
 
 ## Response shape
 
