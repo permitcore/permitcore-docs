@@ -264,13 +264,15 @@ Checked against the API code at pipeline main `98fadd00` on 2026-12-17.
 - Some `description_extracted` keys are withheld and never served: the
   `owner_phone`, `owner_address` and `parcel_owner_name` keys on every row,
   and the `contact_name` and `contact_address` keys on Detroit rows.
+- A contractor's business phone, where the source publishes it, is served
+  as filed in `description_extracted`.
 - In Orlando, `owner_name` is served only where the filing's own owner
   field is present; otherwise the value may be the parcel owner, so it is
   served as `null` and the owner arm of `q` does not match it.
 - Free-text descriptions are as filed. Email addresses inside
   `description_raw`, `description_extracted` and `description_llm_enriched`
-  are masked when served. Phone numbers inside descriptions are currently
-  served as filed.
+  are masked when served. Phone numbers inside descriptions are served as
+  filed.
 - Use of personal data is limited by the Terms; see
   [Data licensing](/concepts/data-licensing).
 
