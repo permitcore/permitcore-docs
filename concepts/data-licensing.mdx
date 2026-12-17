@@ -1,79 +1,114 @@
 ---
 title: "Data licensing"
-description: "What you can and can't do with PermitCore data. Public-record source columns vs PermitCore-enriched columns, commercial use, and attribution."
+description: "What the Terms of Service allow you to do with PermitCore data: internal use, derived output, republication limits, prohibited uses and attribution, with the section of the Terms each rule comes from."
 ---
 
-PermitCore's data is built from two layers stacked on top of each metro's
-**public-record permit feed**. The licensing rules differ for each layer.
+This page is a plain-language summary of the
+<a href="https://permitcore.io/terms">PermitCore Terms of Service</a>
+(version 2026-08-14.v1, effective 2026-08-14) for developers
+integrating the API. It does not change the Terms. Where this page and
+the Terms differ, read the Terms. Section numbers below (§) refer to the
+Terms.
 
 ## Two layers in every response
 
-| Layer | Source | Licensing |
+A response row mixes two layers. You receive them together.
+
+| Layer | What it is | What governs it |
 | --- | --- | --- |
-| **Source columns** | The metro's public-record permit feed (NYC DOB, LA Building & Safety, etc.). Includes permit number, issue date, address, raw permit type, applicant name. | Public record. Use without restriction. |
-| **PermitCore-enriched columns** | Built by PermitCore on top of the source feed. Includes cohort tag, IBC occupancy class, parcel join, DQ flags, valuation imputation, contractor normalization. | Proprietary. Licensed for use within your active subscription tier. |
+| **Source columns** | Fields as published by the issuing authority's permit feed: permit number, dates, address, raw permit type, and names such as the applicant, as filed. | The underlying public records belong to the issuing authority, under the terms it publishes them on; we list the licence per source on <a href="https://permitcore.io/sources">permitcore.io/sources</a> (§5.1–5.3). Your right to obtain, use or republish those records **directly from the issuing authority** is unaffected (§4.4). The same fields **as delivered by PermitCore** are part of the Data and our compilation, and the republication limits in §4 apply to them. |
+| **Derived Fields** | Fields PermitCore generates that are not in the upstream publication: cohort and segment assignment, work classification, building subtype, normalized address and parcel identifiers, canonicalised contractor identity, detected brands, building-characteristic estimates, and data-quality flags (§2). | Our own work, licensed under the Terms (§5.4). |
 
-A response row mixes both layers — you receive them together; the
-licensing distinction applies per-column to downstream use.
+## What you may do
 
-## What you can do (any paid tier)
+- **Use the Data for your own internal business purposes**, including
+  creating Derived Output (§3). Request and export quotas vary by plan;
+  bulk data delivery is an Enterprise entitlement (§3).
+- **Own your Derived Output.** Analyses, reports, lead lists, CRM
+  records, models and internal dashboards built from the Data are yours
+  to use, disclose and commercialise, provided the output does not itself
+  constitute or embed a Substantial Portion of the Data (§4.1, §4.3).
+- **Use contractor, applicant and other business-entity information for
+  business-to-business purposes** (§6.3).
+- **Keep what you received.** After your plan ends, Data delivered during
+  the term may still be used for your own internal business purposes, and
+  your Derived Output stays yours (§7.3). Your licence to the Derived
+  Fields and to the Data as a compilation ends (§7.4); see
+  [After your plan ends](#after-your-plan-ends).
 
-- **Build internal tools, dashboards, and ML pipelines** on top of
-  PermitCore data inside your organization.
-- **Power features for your end users** that surface either layer
-  (e.g., a CRM that shows a contractor's recent permits to the sales
-  team).
-- **Cache responses** for as long as your application needs — there is
-  no TTL imposed on stored response bodies.
-- **Cite and reference** PermitCore-enriched columns in research,
-  reports, or marketing collateral, with attribution.
+## What the Terms do not permit, on any plan
 
-## What requires a higher tier or written approval
+- **Republication.** You may not publish, distribute, sell, sublicense,
+  syndicate or otherwise make available to anyone who is not a PermitCore
+  subscriber (a) a Substantial Portion of the Data, (b) any Export, in
+  whole or in part, in its delivered form or a materially equivalent one,
+  or (c) any product or service whose principal function is to give third
+  parties access to the Data or a substitute for it (§4.2).
+  - A *Substantial Portion* is any set of records that, alone or combined
+    with earlier disclosures, makes up the whole or a material part of the
+    Data for any jurisdiction, permit class or time period, or that
+    includes our Derived Fields for more than a de minimis number of
+    records (§4.3). The de minimis threshold has not been set; the Terms
+    say so (§4.3).
+  - An *Export* is any file leaving our systems, including an
+    accumulation of API responses (§2).
+- **Passing on bulk deliveries.** Exports delivered under a bulk-delivery
+  entitlement are for your internal use only. Do not transfer an Export,
+  or the signed URL it is delivered by, to any third party (§4.6).
+- **Reselling or sharing access.** You may not resell or share API
+  credentials, circumvent rate limits or quotas, or scrape the website to
+  reconstruct the Data (§6.4).
+- **Consumer-report uses.** You may not use the Data or any Derived Output
+  as a factor in any individual's eligibility for credit or insurance,
+  employment, residential rental or tenant screening, or any other purpose
+  covered by the Fair Credit Reporting Act or a state or local analogue
+  (§6.1). PermitCore is not a consumer reporting agency and the Data is not
+  a consumer report (§6.2).
+- **Decisions about or profiles of people.** You may not use the Data to
+  make decisions about, or build profiles of, identifiable natural persons
+  in their personal capacity (§6.3).
 
-- **Bulk redistribution of PermitCore-enriched columns** — publishing
-  full datasets including cohort tags / DQ flags / parcel joins requires
-  a Pro tier or written agreement.
-- **Reselling the API itself** — proxying or rebranding requests to
-  `api.permitcore.io` as your own product requires a Pro tier with
-  reseller terms.
-- **Using PermitCore-enriched columns in a directly competitive product**
-  (i.e., another building-permit data API targeting the same customers)
-  requires written approval.
-
-Source columns can be redistributed freely as public record.
+For a use these limits do not cover, email us (see [Questions](#questions))
+before you rely on it.
 
 ## Attribution
 
-When you publish reports, charts, or dashboards that include
-PermitCore-enriched columns to a public audience, include the line:
+- Where you publicly disclose figures or extracts derived from the Data,
+  please attribute PermitCore as the source (§4.5), for example:
 
-> Data sourced via PermitCore (permitcore.io).
+  > Data sourced via PermitCore (permitcore.io).
 
-For internal tools used only by your organization or paid end-users,
-attribution is appreciated but not required.
+  Attributing does not turn a disclosure into a permitted republication;
+  §4.2 still applies (§4.5).
+- Some upstream sources request or require attribution to the issuing
+  authority. Where you republish or publicly disclose records from such a
+  source, give the attribution that source requires. The licence for each
+  source is on <a href="https://permitcore.io/sources">permitcore.io/sources</a>;
+  it is not carried as a per-record field (§5.3).
 
-## Storage + retention
+## Storing responses
 
-You may store API responses indefinitely. If PermitCore corrects a
-record (e.g., DQ-flag update after a parcel layer refresh), the
-correction is exposed through subsequent API calls — your stored
-copy is not automatically invalidated. For applications that need
-to track corrections, re-poll the affected jurisdiction periodically
-and reconcile by `permit_id`.
+Stored API responses are Data, and an accumulation of them is an Export
+(§2), so the limits above apply to what you store. If PermitCore corrects
+a record (e.g., a DQ-flag update after a parcel layer refresh), the
+correction is exposed through subsequent API calls; your stored copy is
+not automatically updated. For applications that need to track
+corrections, re-poll the affected jurisdiction periodically and reconcile
+by `permit_id`.
 
-## Termination
+## After your plan ends
 
-Subscription cancellation does not require you to delete API responses
-you have already stored. It does revoke your right to make new requests
-and to use PermitCore-enriched columns in features published or shipped
-after the cancellation date.
+- Your access to the Service and to further Data ends (§7.2).
+- Data delivered during the term may still be used for your own internal
+  business purposes, and Derived Output you created remains yours (§7.3).
+- Your licence to the Derived Fields and to the Data as a compilation
+  ends. You may not use retained Data to build, populate or maintain a
+  dataset, product or service of the kind §4.2 restricts (§7.4). The Terms
+  state that the boundary between §7.3 and §7.4 is under review.
+- Sections 4, 5, 6, 7.4, 8 and 9 survive termination (§7.5).
 
 ## Questions
 
 For commercial-use questions outside the scope above, or to discuss a
 Pro / Enterprise agreement, email
 <a href="mailto:kian@permitcore.io">kian@permitcore.io</a>.
-
-The full Terms of Service governing API access and data use lives on
-<a href="https://permitcore.io">permitcore.io</a>; this page is the
-plain-language summary for developers integrating the API.
