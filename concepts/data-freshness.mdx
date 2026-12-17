@@ -1,20 +1,30 @@
 ---
 title: "Data freshness"
-description: "Nightly refresh cadence, the `as_of_utc` timestamp, and field-level data-quality flags."
+description: "How often each source is read, what we have not measured, the `as_of_utc` timestamp, and field-level data-quality flags."
 ---
 
-PermitCore refreshes permit data **nightly** from each metro's open-data
-portal. Cohort classification, DQ flagging, and parcel join happen in the
-same nightly pipeline.
+PermitCore reads each source on its own schedule: most daily, some weekly.
+Segment classification and DQ flagging happen in the pipeline after the
+read, and the served views are refreshed after the daily run.
 
 ## Refresh cadence
 
-- **Source pull:** every metro's open-data portal is pulled once per
-  24 hours, scheduled per metro to land before 02:00 local time.
-- **Cohort classify + DQ flag:** runs immediately after each source pull.
-  Adds ~15 minutes per metro for the classifier pass.
-- **Site + API publish:** updated rows land in the API by 02:30 local
-  time per metro. The cohort distribution endpoint caches 1 hour
+Counted from the source registry in the pipeline code (`ADAPTER_CADENCE`,
+commit `98fadd00`, 2026-12-17). A "source" is one dataset of one
+jurisdiction; a jurisdiction can have several.
+
+| Schedule | Sources | When |
+|----------|---------|------|
+| Daily | 148 | One run starting 09:00 UTC every day |
+| Weekly | 20 | Sundays, 11:00 UTC |
+| Not refreshed on a schedule | 36 | What we hold from these sources is as of its last load |
+| **Total** | **204** | across 167 jurisdictions with a source in code (more than the 81 the API serves; see [Jurisdictions](/concepts/jurisdictions)) |
+
+- Each jurisdiction's sources, and how fresh each one is, are on
+  <a href="https://permitcore.io/coverage">permitcore.io/coverage</a>.
+- **Not measured:** the lag between a source publishing a record and that
+  record reaching the API. We do not publish a figure for it.
+- The cohort distribution endpoint caches 1 hour
   (`Cache-Control: max-age=3600`).
 
 ## The `as_of_utc` field
@@ -31,61 +41,75 @@ timestamp marking when the underlying data was last computed:
 ```
 
 Use this to detect stale cached responses, drive your own UI freshness
-indicators, and reconcile multi-source pipelines.
+indicators, and reconcile multi-source pipelines. It is the time the
+aggregate was computed, not the time the source last published.
 
-## ISR caching on the site
+## The site
 
-The PermitCore site (permitcore.io) consumes the same cohort distribution
-endpoint via Next.js ISR with `revalidate: 3600`. So the site's cohort
-breakdowns lag the underlying data by **at most 1 hour** beyond the
-upstream pipeline's own latency.
+The PermitCore site (permitcore.io) does not call this API per page view.
+It renders from an artifact built from the pipeline's output, so its
+counts can differ from a live API call until the next build.
 
-For real-time-critical use cases (e.g., webhook-driven CRM lead loading),
-use the [`/v1/permits`](/api-reference/permits) endpoint directly. A
-webhook event stream is on the roadmap and not yet available.
+For alerting on new permits, watches deliver alerts by email, and on Pro
+also to signed webhook and Slack channels (see
+<a href="https://permitcore.io/pricing">permitcore.io/pricing</a>). A
+general permit event stream is not available. To poll for new or changed
+rows, use [`/v1/permits`](/api-reference/permits) with `first_seen_after`
+or `updated_since`.
 
 ## Field-level data-quality flags
 
-Every permit row carries a 12-key `dq_flags` object surfaced per field.
-The flags come from the **WS-PE-DQ-2 bounds-rule registry** and tell you
-which fields the pipeline's rules flagged as suspect — `false` on a flag
-means *the rule has not flagged this value*, NOT *the value was
-independently verified clean* (the SD-039 semantic).
+A permit row carries an 18-key `dq_flags` object when the flag rules have
+run on it (`dq_flags` itself can be `null`). The flags tell you which
+fields the pipeline's rules flagged as suspect — `false` on a flag means
+*the rule has not flagged this value*, NOT *the value was independently
+verified clean* (the SD-039 semantic).
 
-NULL silver flag values are coerced to `false` per the same SD-039 rule.
-All 12 keys are always present when `dq_flags` is non-null.
+All 18 keys are present when `dq_flags` is non-null. The first 15 are
+booleans; NULL silver flag values are coerced to `false`. The last three
+are `true`, `false` or `null`, where `null` means the rule was not
+evaluated on this surface.
+
+Descriptions below are from the API schema (`DqFlags`, pipeline main
+`98fadd00`, 2026-12-17); the live schema is at
+<a href="https://api.permitcore.io/openapi.json">api.permitcore.io/openapi.json</a>.
 
 | Flag | What it flags |
 |------|---------------|
-| `issued_date_is_parse_bug` | `issued_date` came through a known adapter parse bug |
-| `issued_date_is_placeholder` | `issued_date` looks like a placeholder (e.g. `1900-01-01`) |
-| `issued_date_is_future_dated` | `issued_date` is in the future |
-| `valuation_usd_is_placeholder` | `valuation_usd` looks like a placeholder (e.g. `$1`, `$0`) |
-| `valuation_usd_is_oob` | `valuation_usd` is out of plausible bounds |
-| `units_residential_is_placeholder` | `units_residential` looks like a placeholder |
-| `units_residential_is_oob` | `units_residential` is out of plausible bounds |
-| `units_commercial_is_placeholder` | `units_commercial` looks like a placeholder |
-| `units_total_is_placeholder` | `units_total` looks like a placeholder |
-| `units_total_is_oob` | `units_total` is out of plausible bounds |
-| `geocode_is_sentinel` | `lat`/`lng` is a sentinel value (e.g. metro centroid) |
-| `geocode_is_oob` | `lat`/`lng` is outside the jurisdiction's bounding box |
+| `issued_date_is_parse_bug` | `issued_date` is after 2050-01-01, or more than 50 years after `applied_date`: a year-shift parse error |
+| `issued_date_is_placeholder` | `issued_date` is 1900-01-01, a default-date placeholder |
+| `issued_date_is_future_dated` | `issued_date` is in the future beyond a 2-day timezone grace (up to 2050) |
+| `valuation_usd_is_placeholder` | `valuation_usd` is a placeholder value: 0, 1, 10, 100, 999,999, 999,999,999 or 1,000,000,000 |
+| `valuation_usd_is_oob` | `valuation_usd` is below -$100M or above $10B |
+| `valuation_usd_is_cluster_sentinel` | `valuation_usd` is $1B or more and repeated exactly on another permit in the same jurisdiction |
+| `valuation_usd_is_implausible_high` | `valuation_usd` is a single value from $1B up to $10B that is not a known placeholder and not on a list of verified real projects |
+| `valuation_usd_is_implausible_for_segment` | `valuation_usd` exceeds a ceiling set for the permit's segment (residential and other bounded-scope segments only) |
+| `units_residential_is_placeholder` | `units_residential` is 0, 999 or 9999 |
+| `units_total_is_placeholder` | `units_total` is 0, 999 or 9999 |
+| `units_residential_is_oob` | `units_residential` is negative or above 10,000 |
+| `units_total_is_oob` | `units_total` is negative or above 10,000 |
+| `units_commercial_is_placeholder` | `units_commercial` is 0, 999 or 9999 |
+| `geocode_is_sentinel` | `lat`/`lng` is (0, 0) |
+| `geocode_is_oob` | `lat`/`lng` is outside US bounds (latitude 18 to 72, longitude -180 to -65) |
+| `issued_date_is_cluster_sentinel` | `issued_date` is one calendar date carrying an implausible share of its jurisdiction's dated rows (`null`: not evaluated) |
+| `issued_date_is_backdated` | `issued_date` precedes `applied_date` by more than 50 years (`null`: not evaluated) |
+| `applied_date_is_future_dated` | `applied_date` is in the future beyond a 2-day timezone grace (`null`: not evaluated) |
 
-The `dq_flags` object is emitted today on both
+The `dq_flags` object is emitted on both
 [`GET /v1/permits`](/api-reference/permits) and
-[`GET /v1/permits/by-canonical-uid/{canonical_uid}`](/api-reference/permits-by-canonical-uid),
-landed with the 2026-06-04 enrichment promotion — see the
+[`GET /v1/permits/by-canonical-uid/{canonical_uid}`](/api-reference/permits-by-canonical-uid);
+it landed with the 2026-06-04 enrichment promotion — see the
 [changelog](/changelog).
 
 For NYC permits the detail endpoint also returns a nested `pluto`
 object (`{is_placeholder, oob}`) reporting the PLUTO parcel-data
 presence + DQ status with the same SD-039 semantic. That object is
-**list-endpoint NULL by design** — the PLUTO JOIN adds ~75ms p95 and
-disqualifies for the browse path.
+**`null` on the list endpoint by design**.
 
 ## How freshness interacts with your billing
 
-Tier-aware quotas reset on the **first of each month UTC**. Your usage
-counters update in near-real-time on cache invalidation (typically
-within 10 seconds of a successful request).
+Monthly quotas are a **trailing 30-day window**: capacity frees up as
+old requests age out of the window, not on a calendar date. Daily
+quotas reset at 00:00 UTC.
 
 See [Rate limits →](/concepts/rate-limits) for current tier quotas.

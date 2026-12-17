@@ -1,16 +1,25 @@
 ---
 title: "Exports"
-description: "Create bulk CSV/XLSX exports of permit data, poll for completion, and download a signed URL. Plus warehouse-native Parquet delivery."
+description: "Async CSV/XLSX exports and warehouse-native Parquet delivery. Requires the `export` scope, which self-serve keys do not carry."
 ---
 
 Exports turn a filtered slice of permit data into a downloadable **CSV or XLSX**
 file. They run **asynchronously**: you create a job, poll until it's ready, then
 download a short-lived signed URL.
 
-<Note>
-Export volume is tier-gated: the Free tier includes **5,000 exported rows /
-month**; Pro is **unlimited**. See [Pricing](https://permitcore.io/pricing).
-</Note>
+<Warning>
+**Self-serve API keys cannot call these endpoints.** Every `/v1/exports`
+route, including `GET /v1/exports/warehouse/latest`, requires the `export`
+scope, and keys created in the account dashboard carry the `query` scope
+only (checked against the API code at pipeline main `98fadd00`,
+2026-12-17). A self-serve key gets `403`
+([`missing-scope`](/errors/missing-scope)). Email us if you need API
+exports.
+
+Self-serve accounts export from the website instead: Free, CSV up to 100
+rows per export and 5 exports a day; Pro, CSV or Parquet up to 2,000 rows
+per export. See [Pricing](https://permitcore.io/pricing).
+</Warning>
 
 ## The export flow
 
@@ -32,11 +41,11 @@ month**; Pro is **unlimited**. See [Pricing](https://permitcore.io/pricing).
 
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
-| `cohort` | string | Yes | Segment key to export (e.g. `hvac`, `roofing`, `solar`, `signage`). |
-| `metros` | string[] | Yes | Jurisdiction slugs, e.g. `["chicago_il", "nyc"]`. |
+| `cohort` | string | Yes | One of `hvac`, `roofing`, `solar`, `signage` (export cohorts; these are not `target_segment` slugs). |
+| `metros` | string[] | Yes | Jurisdiction slugs, e.g. `["nyc", "austin"]`. |
 | `format` | string | Yes | `csv` or `xlsx`. |
 | `date_range` | object | Yes | `{ "start": "YYYY-MM-DD", "end": "YYYY-MM-DD" }` (by issued date). |
-| `expires_in_hours` | integer | No | Signed-URL lifetime; defaults to the service default. |
+| `expires_in_hours` | integer | No | Signed-URL lifetime in hours, 1–168; default 24. |
 
 ```bash curl
 curl -X POST https://api.permitcore.io/v1/exports \
@@ -76,8 +85,7 @@ curl -X POST https://api.permitcore.io/v1/exports \
 ```
 
 While `pending`/`running`, `signed_url` and the size/count fields are `null`.
-On `failed`, `error_message` explains why. Poll with a few seconds of backoff;
-most exports complete in well under a minute.
+On `failed`, `error_message` explains why. Poll with a few seconds of backoff.
 
 ## List your exports
 

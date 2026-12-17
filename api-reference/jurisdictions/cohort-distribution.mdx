@@ -1,14 +1,15 @@
 ---
 title: "GET /v1/jurisdictions/{slug}/cohorts/distribution"
-description: "Per-jurisdiction breakdown across the canonical 23 cohorts. Cached 1 hour."
+description: "Per-jurisdiction breakdown across the canonical 26 segments. Cached 1 hour."
 api: "GET https://api.permitcore.io/v1/jurisdictions/{slug}/cohorts/distribution"
 ---
 
 Returns the canonical cohort permit distribution for a single jurisdiction.
 
-The response carries **one key per canonical segment (23 today)** — segments with
-no permits are zero-filled. Counts reflect the rolling-window total permits
-classified to each segment for that jurisdiction as of the `as_of_utc` timestamp.
+The response carries **one key per canonical segment (26 as of 2026-12-17)** —
+segments with no permits are zero-filled. Counts are lifetime totals (no time
+window) of permits classified to each segment for that jurisdiction, as of the
+`as_of_utc` timestamp.
 
 ## Authentication
 
@@ -143,8 +144,8 @@ Two different totals coexist for each metro:
 
 | Total | NYC value | Source |
 | --- | --- | --- |
-| Full silver permit table | ~7.63M | All permits indexed; all work types |
-| `total_target_permits` (matview slice) | ~3.22M | Buyer-targeted subset |
+| Full silver permit table | ~7.63M (illustrative, 2026-05-24) | All permits indexed; all work types |
+| `total_target_permits` (matview slice) | ~3.22M (illustrative, 2026-05-24) | Buyer-targeted subset |
 
 The data-model flow:
 
@@ -155,7 +156,7 @@ Silver permits table (NYC: ~7.63M; all types, all time)
 Buyer-targeted slice (NYC: ~3.22M; = total_target_permits)
       │
       ▼  cohort CASE classification
-23 canonical cohorts  +  1 NULL bucket (implicit)
+26 canonical segments  +  1 NULL bucket (implicit)
       │
       ▼  aggregation per request
 cohort_distribution response field
@@ -170,7 +171,8 @@ When **not** to use `total_target_permits`:
 
 - For a metro's *full* permit count across all work types (residential
   single-family, miscellaneous trades, etc.), the matview total
-  understates by ~57% on NYC and roughly similar on other large metros.
+  understates: on NYC by ~57% in the 2026-05-24 figures above (not
+  re-measured since).
   Use the metro page on permitcore.io for the lifetime silver count.
 - For *time-bounded* counts (e.g., "permits issued in 2025"), this
   endpoint is the wrong tool — use
@@ -194,13 +196,12 @@ Errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 
 ## Caching
 
-The upstream API responds with `Cache-Control: max-age=3600`. The
-PermitCore site consumes this endpoint via Next.js ISR with
-`revalidate: 3600`, so site-rendered pages lag the underlying pipeline
-by **at most 1 hour** beyond the pipeline's own nightly refresh.
+The API responds with `Cache-Control: max-age=3600`. The underlying view
+is refreshed after the daily pipeline run; sources are read daily or weekly
+depending on the source (see [Data freshness](/concepts/data-freshness)).
 
-For your own caching, the 1-hour value is a safe upper bound — pipeline
-data only changes once per 24 hours per metro.
+The PermitCore site does not call this endpoint; it renders from an
+artifact built from the pipeline's output.
 
 ## Related
 

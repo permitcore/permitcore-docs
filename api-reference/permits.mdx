@@ -5,9 +5,11 @@ api: "GET https://api.permitcore.io/v1/permits"
 ---
 
 Returns paginated permit rows filtered by jurisdiction + date range.
-The response example below is **generated from the live OpenAPI spec**
-at <a href="https://api.permitcore.io/openapi.json">api.permitcore.io/openapi.json</a> —
-re-pulled before each docs deploy, never hand-written.
+The response example below was taken from the OpenAPI spec on 2026-06-04
+and is not regenerated automatically; the live schema is at
+<a href="https://api.permitcore.io/openapi.json">api.permitcore.io/openapi.json</a>.
+The parameter table and field list on this page were checked against the
+API code at pipeline main `98fadd00` on 2026-12-17.
 
 ## Authentication
 
@@ -15,14 +17,14 @@ re-pulled before each docs deploy, never hand-written.
 
 ## Query parameters
 
-These are the parameters `/v1/permits` actually accepts, per the live
-OpenAPI spec. There is **no `cohort` parameter on `/v1/permits`** — buyer-segment
+These are the parameters `/v1/permits` accepts (API code at pipeline main
+`98fadd00`, 2026-12-17). There is **no `cohort` parameter on `/v1/permits`** — buyer-segment
 filtering lives on the [`/v1/permits/target`](#the-v1permitstarget-variant)
 variant via `target_segment`.
 
 | Param                     | Type            | Notes |
 |---------------------------|-----------------|-------|
-| `jurisdiction`            | string (slug)   | Comma-separated jurisdiction slug(s), e.g. `nyc`, `la`. |
+| `jurisdiction`            | string (slug)   | **Required.** Comma-separated jurisdiction slug(s), e.g. `nyc`, `la`. Missing → `422` ([`missing-jurisdiction`](/errors/missing-jurisdiction)). |
 | `issued_after`            | ISO 8601 date   | Lower bound for `issued_date` (YYYY-MM-DD). |
 | `issued_before`           | ISO 8601 date   | Upper bound for `issued_date`. |
 | `permit_type`             | string          | Filter by normalized permit type. |
@@ -31,10 +33,16 @@ variant via `target_segment`.
 | `min_valuation`           | integer         | Minimum `valuation_usd`. |
 | `has_extracted`           | boolean         | Only rows with LLM-extracted enrichment. |
 | `updated_since`           | ISO 8601 date-time | Rows changed since a timestamp (delta sync). |
+| `first_seen_after`        | ISO 8601 date-time | Only permits that first entered PermitCore after this instant (`effective_first_seen_at`); a new-permit cursor. |
 | `contractor_canonical_id` | integer         | Filter to one canonical contractor. |
 | `parcel_key`              | string          | Filter to one parcel. |
-| `q`                       | string          | Free-text search (contractor / owner). Min 3 chars. |
-| `order_by`                | enum            | `issued_date` (default) · `applied_date` · `last_seen_at` · `valuation_usd`. |
+| `apn`                     | string          | Filter to one parcel by its raw assessor parcel number; pair with `jurisdiction`. |
+| `q`                       | string          | Free-text search (contractor / owner). Min 3 chars. Where an owner name is withheld (see [Personal data](#personal-data)), `q` does not match it. |
+| `contractor`              | string          | Substring match on `contractor_name` only. Min 3 chars. |
+| `zip`                     | string          | One 5-digit ZIP (also matches ZIP+4). |
+| `brand`                   | string          | Comma-separated brand slugs. Returns permits where a named brand was **detected** in text we hold: a detected subset, not a census of installations. |
+| `exclude_non_construction`| boolean         | Default `false`. `true` drops permits flagged `non_construction` (special events, operational and temporary-use permits). |
+| `order_by`                | enum            | `issued_date` (default) · `applied_date` · `last_seen_at` · `valuation_usd` · `relevance`. |
 | `order_dir`               | enum            | `asc` · `desc`. |
 | `page`                    | integer         | 1-indexed page number (offset pagination). |
 | `per_page`                | integer         | Page size; 1–500. |
@@ -42,8 +50,9 @@ variant via `target_segment`.
 
 ## Response shape
 
-The example below is generated from the `PermitResponse` schema in
-`openapi.json`. The enrichment fields (`cohort`, `dq_flags`, top-level
+The example below was taken from the `PermitResponse` schema in
+`openapi.json` on 2026-06-04; fields added since are listed under
+[What's on the wire](#whats-on-the-wire) but not shown in it. The enrichment fields (`cohort`, `dq_flags`, top-level
 PLUTO-derived fields, `description_llm_enriched`) are now on the wire as
 of the 2026-06-04 promotion. The nested `pluto` DQ-status object is
 **list-endpoint NULL by design** — see the list-vs-detail asymmetry note below.
@@ -179,27 +188,47 @@ and `/v1/permits/target` return.
 
 ### What's on the wire
 
-The list-endpoint shape carries **58 fields** organized as:
+The list-endpoint shape (`PermitResponse`, pipeline main `98fadd00`,
+2026-12-17) carries **65 fields** organized as:
 
 - **Identity** — `id`, `jurisdiction_slug`, `source_permit_id`, `canonical_uid`, `filing_id`
 - **Address** — `address_full`, `address_street`, `address_city`, `address_state`, `address_zip`, `parcel_apn`
 - **Geocode metadata** — `lat`, `lng`, `geocode_confidence`, `geocode_source`
-- **Type + classification** — `permit_type_raw`, `permit_type_normalized`, `work_class`, `building_subtype`, `is_new_construction`, `is_alteration`, `is_demolition`
+- **Type + classification** — `permit_type_raw`, `permit_type_normalized`, `work_class`, `building_subtype`, `building_type_normalized`, `is_new_construction`, `is_alteration`, `is_demolition`, `non_construction`
 - **Scope** — `units_residential`, `units_commercial`, `units_total`, `square_footage_total`, `valuation_usd`
 - **PLUTO-derived (denormalized)** — `year_built`, `building_class`, `zoning_district`, `lot_area`
+- **Building estimates** — `climate_zone_iecc`, `roof_area_estimate_sqft`, `hvac_tonnage_estimate`
 - **Dates** — `applied_date`, `issued_date`, `finaled_date`, `expired_date`
 - **Status + description** — `current_status`, `status_raw`, `description_raw`, `description_extracted`, `description_llm_enriched`
-- **People** — `applicant_name`, `applicant_role`, `contractor_name`, `contractor_license`, `architect_name`, `engineer_name`, `owner_name`
-- **Source link + timestamps** — `source_url`, `first_seen_at`, `last_seen_at`, `last_changed_at`
-- **Enrichment** — `cohort`, `dq_flags`, `pluto`
+- **People and firms** — `applicant_name`, `applicant_role`, `contractor_name`, `contractor_license`, `contractor_canonical_id`, `contractor_source`, `architect_name`, `engineer_name`, `owner_name`, `fl_licence_match`
+- **Source link + timestamps** — `source_url`, `first_seen_at`, `effective_first_seen_at`, `last_seen_at`, `last_changed_at`, `freshness_disclosure`
+- **Enrichment** — `cohort`, `dq_flags`, `pluto`, `brand_slugs`
 
 Most fields are **nullable** — coverage varies by jurisdiction and by upstream record completeness.
 
+### Personal data
+
+- Names (`applicant_name`, `contractor_name`, `architect_name`,
+  `engineer_name`, `owner_name`) are served **as filed** by the government
+  source. We do not verify them.
+- Some fields are withheld and never served: an owner's phone and mailing
+  address carried in `description_extracted`, the parcel owner's name where
+  a source carries it beside the filed owner, and contact name and address
+  keys for jurisdictions where the source does not say whose contact they
+  are. Where `owner_name` may be the parcel owner rather than the owner
+  named on the filing, it is served as `null` and `q` does not match it.
+- Free-text descriptions are as filed. Email addresses inside
+  `description_raw`, `description_extracted` and `description_llm_enriched`
+  are masked when served.
+  Phone numbers inside descriptions are currently served as filed.
+- Use of personal data is limited by the Terms; see
+  [Data licensing](/concepts/data-licensing).
+
 ### Enrichment field semantics
 
-- **`cohort`** — the buyer-targeting bucket the row classifies into, one of the 23 canonical segments. `null` = row not in the cohort matview OR in the matview but unsegmented. Identical taxonomy to `target_segment` on `/v1/permits/target`. See [Concepts → Cohorts](/concepts/cohorts).
-- **`dq_flags`** — 12-key boolean object from the bounds-rule registry. All 12 keys are always present when this field is non-null. **Semantic note:** `false` means *"the rule has not flagged this value,"* NOT *"the value was independently verified clean."* NULL silver flag values are coerced to `false` per the SD-039 rule. See [Data freshness → field-level DQ flags](/concepts/data-freshness#field-level-data-quality-flags) for the full flag set + semantics.
-- **`description_llm_enriched`** — LLM-extracted feature object (e.g. `scope_summary`, `unit_count`, `square_footage`, `tenant_improvement_flag`). Distinct column from `description_extracted` (which is adapter-populated, per-jurisdiction shape). **Coverage today:** Austin + Chicago `commercial_new` permits only (~17,861 prod rows). Broader cross-metro LLM extraction is on the roadmap.
+- **`cohort`** — the buyer-targeting bucket the row classifies into, one of the 26 canonical segments. `null` = row not in the cohort matview OR in the matview but unsegmented. Identical taxonomy to `target_segment` on `/v1/permits/target`. See [Concepts → Cohorts](/concepts/cohorts).
+- **`dq_flags`** — 18-key object from the bounds-rule registry. All 18 keys are present when this field is non-null; 15 are booleans and 3 can be `null` (not evaluated). **Semantic note:** `false` means *"the rule has not flagged this value,"* NOT *"the value was independently verified clean."* NULL silver flag values are coerced to `false` per the SD-039 rule. See [Data freshness → field-level DQ flags](/concepts/data-freshness#field-level-data-quality-flags) for the full flag set + semantics.
+- **`description_llm_enriched`** — LLM-extracted feature object (e.g. `scope_summary`, `unit_count`, `square_footage`, `tenant_improvement_flag`). Distinct column from `description_extracted` (which is adapter-populated, per-jurisdiction shape). **Coverage as of 2026-06-04:** Austin + Chicago `commercial_new` permits only (~17,861 rows); not re-measured since.
 
 ### List-vs-detail asymmetry: the nested `pluto` object
 
@@ -207,10 +236,9 @@ The nested `pluto` object (PLUTO parcel-data presence + per-flag DQ
 status — `{is_placeholder, oob}`) is **ALWAYS `null` on `/v1/permits`**
 by design.
 
-The PLUTO LEFT JOIN required to populate the DQ-status object would
-add ~75ms p95 to the list query, which disqualifies it for the browse
-path. To get the populated `pluto` object, query the per-permit detail
-endpoint:
+The PLUTO join required to populate the DQ-status object is kept off
+the list query. To get the populated `pluto` object, query the per-permit
+detail endpoint:
 
 ```
 GET /v1/permits/by-canonical-uid/{canonical_uid}
@@ -232,19 +260,20 @@ geo filters (`state`, `metro_cbsa`), value bounds (`value_min`/`value_max`), and
 enrichment filters (`climate_zone`, `roof_area_min`, `hvac_tonnage_min`). It is
 **offset-only** (no `cursor`).
 
-`target_segment` accepts a comma-separated list of the **23 canonical segment
+`target_segment` accepts a comma-separated list of the **26 canonical segment
 slugs** (see [Cohorts](/concepts/cohorts)). Behavior:
 
 - **Valid segment with zero rows in window:** `200 OK` with an empty
   `items` array — no `404`. Use `pagination.total_count` to confirm
   the empty result.
-- **Invalid slug** (not in the 23-segment enum): `422 Unprocessable Entity`
+- **Invalid slug** (not in the 26-segment enum): `422 Unprocessable Entity`
   ([`invalid-target-segment`](/errors/invalid-target-segment)) with a
   problem+json body enumerating the accepted whitelist.
-- **Newer cohort caveat:** `multifamily_mep` is filterable and populated but
-  **not yet certified to the ≥99% precision bar** of the other 22 segments —
-  currently 3 metros (primarily Austin), largely historical. See the note on
-  [Cohorts](/concepts/cohorts). The other 22 are the established, certified set.
+- **Precision is certified per jurisdiction and segment, not per segment.**
+  In the status map published 2026-12-17 12:27 UTC, 52 of 1,872
+  jurisdiction-segment memberships are certified at ≥99% (lower bound of the
+  95% interval) and 1,770 are not yet measured. See
+  [Cohorts → Classification precision](/concepts/cohorts#classification-precision).
 
 <Note>
 `/v1/permits/target` also has a separate `cohort` parameter — but it is a

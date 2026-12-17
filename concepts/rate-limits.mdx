@@ -3,22 +3,34 @@ title: "Rate limits"
 description: "Per-tier request + export quotas, the RFC 9457 problem+json 429 shape, and the X-RateLimit-* response headers."
 ---
 
-PermitCore enforces **per-tier monthly request + export ceilings** on every
-quota-gated endpoint. The current tier model is **Free / Pro / Enterprise** —
+PermitCore enforces **per-tier request ceilings** on every quota-gated
+endpoint. The current tier model is **Free / Pro / Enterprise** —
 see <a href="https://permitcore.io/pricing">permitcore.io/pricing</a> for the
 buy flow.
 
 ## Tier matrix
 
-| Tier | Price | Request quota | Export quota |
-|------|-------|---------------|--------------|
-| Free | Free | 1,000 / month (up to 100/day) | 5,000 / month (up to 500/day) |
-| Pro | $89 / month or $890 / year | 100,000 / month | Unlimited |
-| Enterprise | From $599/mo | Custom | Custom |
+"Month" below means a **trailing 30-day window**, not a calendar month.
 
-All tiers include all 23 segments and full history.
+| Tier | Price | API request quota | Web exports (permitcore.io) |
+|------|-------|-------------------|-----------------------------|
+| Free | Free | 1,000 per trailing 30 days (up to 100/day) | CSV, up to 100 rows per export, 5 exports a day |
+| Pro | $89 / month or $890 / year | 100,000 per trailing 30 days | CSV or Parquet, up to 2,000 rows per export |
+| Enterprise | From $599/mo | Custom | Weekly bulk delivery |
 
-Webhook event delivery is on the roadmap and not yet available.
+**Requests are weighted.** `/v1/territory/rollup` counts as 5 requests;
+every other quota-gated endpoint counts as 1.
+
+**API exports (`/v1/exports`) are not available on self-serve keys.** Every
+`/v1/exports` route, including `warehouse/latest`, requires the `export`
+scope, and keys created in the account dashboard carry the `query` scope
+only. Email us if you need API exports. The web exports above do not use
+an API key.
+
+All tiers include all 26 segments and full history.
+
+Watch alerts go out by email; Pro can also send them to signed webhook and
+Slack channels. A general permit event stream is not available.
 
 ## Per-response rate-limit headers
 

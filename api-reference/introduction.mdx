@@ -25,8 +25,8 @@ See [Authentication](/authentication) for key formats + security guidance.
 ## Response format
 
 JSON in, JSON out. All responses use UTF-8. Timestamps are ISO 8601 with
-UTC offset (`Z`). Numeric IDs are strings to avoid 53-bit precision loss
-in JavaScript.
+UTC offset (`Z`). The permit `id` is an integer; `canonical_uid` is a
+string.
 
 ```json
 {
@@ -60,7 +60,7 @@ for the full catalog + retry guidance.
 <CardGroup cols={1}>
   <Card title="Cohort distribution" icon="chart-pie" href="/api-reference/jurisdictions/cohort-distribution">
     `GET /v1/jurisdictions/{slug}/cohorts/distribution` — per-jurisdiction
-    breakdown across the canonical 23 cohorts. Cached 1 hour upstream.
+    breakdown across the canonical 26 segments. Cached 1 hour upstream.
     **Live today.**
   </Card>
   <Card title="Permits (list + filter)" icon="database" href="/api-reference/permits">
@@ -74,11 +74,14 @@ for the full catalog + retry guidance.
   <Card title="Exports (bulk + warehouse)" icon="file-export" href="/api-reference/exports">
     `POST /v1/exports`, `GET /v1/exports`, `GET /v1/exports/{export_id}`, and
     `GET /v1/exports/warehouse/latest` — async CSV/XLSX exports plus
-    warehouse-native Parquet delivery. **Live today.**
+    warehouse-native Parquet delivery. **Requires the `export` scope, which
+    self-serve keys do not carry**; self-serve accounts export from the
+    website.
   </Card>
   <Card title="API key management" icon="key" href="/api-reference/keys">
-    `POST /v1/keys`, `DELETE /v1/keys/{prefix}`, `GET /v1/keys/{prefix}/usage`
-    — programmatic key lifecycle. **Live today.**
+    `POST /v1/keys`, `GET /v1/keys`, `DELETE /v1/keys/{prefix}`,
+    `GET /v1/keys/{prefix}/usage` — key lifecycle, authenticated by your
+    signed-in account session (not by an API key). **Live today.**
   </Card>
 </CardGroup>
 
@@ -92,8 +95,8 @@ canonical narrative source.
 ## Support
 
 Email <a href="mailto:kian@permitcore.io">kian@permitcore.io</a> for
-account, billing, or integration questions on any tier. Enterprise tier
-includes a custom SLA on contact.
+account, billing, or integration questions on any tier. Include the
+`x-request-id` response header of any failing request.
 
-For incidents, watch the [changelog](/changelog) — outage notes land
-there in real time.
+We do not publish an incident feed. The [changelog](/changelog) lists API
+changes, not outages.

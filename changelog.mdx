@@ -3,6 +3,42 @@ title: "Changelog"
 description: "Versioned release notes for the PermitCore API + docs site."
 ---
 
+## 2026-12-17 — Docs corrections: exports, cadence, precision, counts
+
+These pages said things the API and our measurements do not support. Each
+claim is now replaced with what the code or a dated count shows, or removed.
+
+- **API exports.** The docs said Free includes 5,000 exported rows a month,
+  Pro is unlimited, and exports are "live today". Every `/v1/exports` route
+  requires the `export` scope, and keys created in the account dashboard
+  carry `query` only, so no self-serve key can call them. Self-serve
+  accounts export from the website. See [Exports](/api-reference/exports).
+- **Refresh cadence.** "Nightly from each metro's portal" and "rows land in
+  the API by 02:30 local time" are replaced by the counted schedule: of 204
+  sources in code, 148 are read daily (09:00 UTC), 20 weekly (Sundays 11:00
+  UTC) and 36 are not refreshed on a schedule. Publish-to-API lag is not
+  measured. See [Data freshness](/concepts/data-freshness).
+- **Precision.** The docs said 22 segments "meet" a ≥99% precision bar.
+  Precision is certified per jurisdiction and segment: 52 of 1,872
+  memberships are certified and 1,770 are not yet measured (status map of
+  2026-12-17). See [Cohorts](/concepts/cohorts#classification-precision).
+- **Counts.** 81 jurisdictions in 66 queryable metros (35 with segment
+  pages), not "36 metros" or "93 jurisdictions / ~60 metros"; 26 segments,
+  not 23; 18 `dq_flags` keys, not 12; 65 permit fields, not 58.
+- **Quotas.** Monthly quotas are a trailing 30-day window, not a reset on the
+  first of the month. `/v1/territory/rollup` counts as 5 requests.
+- **Keys.** Keys look like `pc_live_…`, not `pk_live_…`. Scopes are enforced
+  today (`query`, `export`, `admin`), and the key endpoints authenticate with
+  the account session.
+- **Earlier entries.** The plain `cohort=` parameter on `/v1/permits`,
+  announced in the 2026-06-04 entries below, was not shipped; filter by
+  segment with `/v1/permits/target?target_segment=`. The "~75ms p95" PLUTO
+  join figure in those entries has no dated measurement behind it and is
+  removed from the Permits page.
+- **Personal data.** [Permits](/api-reference/permits#personal-data) now
+  says which fields are served as filed, which are withheld, and that phone
+  numbers inside descriptions are still served as filed.
+
 ## 2026-12-17 — Email addresses inside permit descriptions are masked when served
 
 An email-shaped string inside a permit's description is replaced with
@@ -290,7 +326,7 @@ The enrichment fields are now on the live wire.
 - **`cohort`** — buyer-targeting bucket; one of the canonical
   segments, or `null` for unsegmented rows. Identical taxonomy to
   `target_segment` on `/v1/permits/target`. (The taxonomy has since
-  grown to 23 — see the 2026-07-20 entry.)
+  grown to 26 as of 2026-12-17 — see [Cohorts](/concepts/cohorts).)
 - **`dq_flags`** — 12-key boolean object from the WS-PE-DQ-2
   bounds-rule registry. **Semantic note (SD-039):** `false` on a flag
   means *"the rule has not flagged this value,"* NOT *"the value was
@@ -403,14 +439,14 @@ First public release.
 ### Live at launch
 
 - **`GET /v1/jurisdictions/{slug}/cohorts/distribution`** — per-jurisdiction
-  cohort breakdown across the canonical segment taxonomy (18 at launch; 23
-  today — see the 2026-07-20 entry). Cached 1 hour upstream
+  cohort breakdown across the canonical segment taxonomy (18 at launch; 26
+  as of 2026-12-17). Cached 1 hour upstream
   (`Cache-Control: max-age=3600`).
 - **US metro coverage** across the top metros by permit volume — see the live
   map at [permitcore.io/coverage](https://permitcore.io/coverage) and
   [Concepts → Jurisdictions](/concepts/jurisdictions) for the status model.
 - **Segment classification** per permit via PermitCore's LLM-1
-  classifier (18 segments at launch; 23 today). See [Concepts → Cohorts](/concepts/cohorts).
+  classifier (18 segments at launch; 26 as of 2026-12-17). See [Concepts → Cohorts](/concepts/cohorts).
 - **Free in-browser sandbox** at <a href="https://permitcore.io/sandbox">
   permitcore.io/sandbox</a> — client-side DuckDB-WASM queries against the
   last 10 days of permits across the live metros. No signup required.

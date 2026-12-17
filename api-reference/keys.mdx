@@ -3,9 +3,11 @@ title: "API key management"
 description: "Programmatic key creation, listing, revocation, + per-key usage telemetry."
 ---
 
-Programmatic key creation, listing, revocation, and per-key usage
-telemetry are available today. Keys can also be managed via the
-<a href="https://permitcore.io/account/api-keys">account dashboard</a>.
+Key creation, listing, revocation, and per-key usage are available today.
+These endpoints authenticate with your **signed-in permitcore.io account
+session**, not with an API key: the
+<a href="https://permitcore.io/account/api-keys">account dashboard</a> calls
+them for you, and that is where most users manage keys.
 
 ## Endpoint catalog
 
@@ -13,8 +15,7 @@ telemetry are available today. Keys can also be managed via the
 
 ```json
 {
-  "name": "production-server",
-  "scopes": ["query"]
+  "name": "production-server"
 }
 ```
 
@@ -22,10 +23,9 @@ Returns:
 
 ```json
 {
-  "key": "pk_live_a1b2c3d4...",
-  "key_prefix": "pk_live_a1b2",
+  "key": "pc_live_a1b2c3d4...",
+  "key_prefix": "pc_live_a1b2c3d4",
   "name": "production-server",
-  "scopes": ["query"],
   "created_at": "2026-05-24T18:00:00Z"
 }
 ```
@@ -41,9 +41,8 @@ Returns metadata for all keys owned by the calling user:
 {
   "keys": [
     {
-      "key_prefix": "pk_live_a1b2",
+      "key_prefix": "pc_live_a1b2c3d4",
       "name": "production-server",
-      "scopes": ["query"],
       "created_at": "2026-05-24T18:00:00Z",
       "last_used_at": "2026-05-24T20:14:00Z"
     }
@@ -57,24 +56,42 @@ Revokes the key. Subsequent requests with this key return `401`.
 
 ### `GET /v1/keys/{prefix}/usage` — Per-key usage
 
+Field names from the API schema (`UsageResponse`, pipeline main `98fadd00`,
+2026-12-17); values are illustrative.
+
 ```json
 {
-  "key_prefix": "pk_live_a1b2",
-  "period": "2026-05",
+  "period": { "start": "2026-11-18", "end": "2026-12-17" },
   "request_count": 4823,
+  "request_count_today": 37,
   "quota": 100000,
   "percent_used": 4.823,
   "throttled_24h": 0,
   "recent_requests": [
-    { "timestamp": "2026-05-24T20:14:00Z", "endpoint": "/v1/jurisdictions/nyc/cohorts/distribution", "status": 200 }
-  ]
+    { "timestamp": "2026-12-17T14:14:00Z", "endpoint": "/v1/jurisdictions/nyc/cohorts/distribution", "status": 200 }
+  ],
+  "tier": {
+    "id": "pro",
+    "name": "Pro",
+    "display_tier_id": "pro",
+    "monthly_request_quota": 100000,
+    "daily_request_quota": null,
+    "monthly_export_quota": null,
+    "daily_export_quota": null
+  }
 }
 ```
 
-## Scopes (future)
+`request_count` and `quota` cover the trailing 30-day window, not a
+calendar month.
 
-| Scope | Grants |
-|-------|--------|
-| `query` | Read access to all `GET` endpoints on this account's tier |
-| `admin` | Manage keys (`POST` / `DELETE` on `/v1/keys`); usually not needed for application keys |
+## Scopes
 
+Scopes are enforced on every API-key request. A key without the scope an
+endpoint needs gets `403` ([`missing-scope`](/errors/missing-scope)).
+
+| Scope | Grants | Who has it |
+|-------|--------|------------|
+| `query` | The read endpoints: `/v1/permits` and its variants, `/v1/jurisdictions/{slug}/cohorts/distribution`, `/v1/territory/rollup`, `/mcp` | Every key created in the account dashboard |
+| `export` | Every `/v1/exports` route, including `warehouse/latest` | Not available on self-serve keys; email us |
+| `admin` | No public endpoint requires it | Not available on self-serve keys |
