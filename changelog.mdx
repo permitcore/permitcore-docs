@@ -3,6 +3,218 @@ title: "Changelog"
 description: "Versioned release notes for the PermitCore API + docs site."
 ---
 
+## 2026-12-17 — Email addresses inside permit descriptions are masked when served
+
+An email-shaped string inside a permit's description is replaced with
+`[email removed]` when the permit is served. The stored text is unchanged.
+
+- **`description_raw`** (pipeline PR #2023, merged 2026-12-17 00:24 UTC):
+  masked on every `/v1` permit response (`/v1/permits`,
+  `/v1/permits/{permit_id}`, `/v1/permits/by-canonical-uid/{canonical_uid}`,
+  `POST /v1/permits/by-canonical-uids`, `/v1/permits/by-slug/…`,
+  `/v1/permits/target`), the MCP tools, CSV / XLSX exports and the warehouse
+  export (Parquet and CSV.gz).
+- **`description_extracted` and `description_llm_enriched`** (pipeline PR
+  #2026, merged 2026-12-17 01:04 UTC): every string value in these JSON
+  objects, at any depth, gets the same mask; keys are unchanged. Applies to
+  the same `/v1` permit responses, the MCP tools and the warehouse export.
+  CSV / XLSX exports do not carry these two fields.
+- **Not masked:** phone-number-shaped strings.
+- Whether the deploy carrying both changes had finished when this entry was
+  written: not verified.
+
+## 2026-12-16 — Florida: `fl_licence_match` on permit responses
+
+pipeline PR #1996, merged 2026-12-16 00:29 UTC (licence source and matching
+rule: PR #1983, merged 2026-12-15 21:02 UTC).
+
+- **`fl_licence_match`** (nullable object) on `PermitResponse`: `/v1/permits`,
+  `/v1/permits/{permit_id}`, `/v1/permits/by-canonical-uid/{canonical_uid}`,
+  `POST /v1/permits/by-canonical-uids` and `/v1/permits/by-slug/…`. It is not
+  on `/v1/permits/target`.
+- For Florida permits it is the Florida DBPR licence record the permit
+  matches: by the permit's licence number as filed (`label`: `licence match`),
+  or, only when the permit carries no licence number, by its contractor
+  business name as filed (`label`: `name match, as filed`). It carries
+  `holder`, `licence_type` / `licence_type_name`, `licence_class` /
+  `licence_class_name`, `licence_status` and `status_as_of` (the DBPR file
+  date). No licence holder's name is returned.
+- `null` means no single DBPR record matched, or the permit is not in
+  Florida. It is not a statement about whether the contractor is licensed.
+- CSV / XLSX exports gain six columns after the existing ones:
+  `fl_licence_match`, `fl_licence_holder`, `fl_licence_type`,
+  `fl_licence_class`, `fl_licence_status`, `fl_licence_status_as_of`.
+
+## 2026-12-16 — NYC: DOB NOW Electrical permits added
+
+pipeline PR #1992 (merged 2026-12-15 22:28 UTC) adds NYC Open Data's DOB NOW:
+Electrical permits as a fourth `nyc` source; PR #1999 (merged 2026-12-16
+02:06 UTC) adds their job-site ZIP and parcel key.
+
+- **506,154 permits** were loaded on 2026-12-16. Their `source_permit_id`
+  values start with `dobnow_elec_`. No existing NYC permit changed.
+- Fields, as filed: the licensed contractor of record (firm name; no phone
+  or email), the job-site ZIP, and the parcel key from the source's
+  `gis_bbl`. The source has no state field.
+- This is a one-time load: the source is not refreshed yet.
+
+## 2026-12-16 — Classification fixes: Sacramento new construction; pool/spa in Mesa, Maricopa County and Tempe
+
+- **Sacramento** (pipeline PR #2003, merged 2026-12-16 17:26 UTC): new
+  construction is decided from the source's structured `Sub_Type` first. The
+  description is used only where `Sub_Type` says nothing, and then only for a
+  new-construction phrase. Before, the word "new" anywhere in the
+  description made a permit new construction. Affected: `permit_type_normalized`,
+  `is_new_construction`, `is_alteration`, and the cohorts built from them.
+- **Mesa, Maricopa County, Tempe** (pipeline PR #2009, merged 2026-12-16
+  18:31 UTC): `pool_spa` matches whole words only, so "SPACE" no longer
+  classifies a permit as a spa.
+- **Stored rows.** New and re-read permits follow both fixes. A
+  re-normalize of stored Sacramento and Tempe rows on 2026-12-16 was
+  reported (7,234 and 280 rows); no run record was checked for this entry,
+  so it is not verified here. No re-normalize of stored Mesa or Maricopa
+  County rows is recorded.
+
+## 2026-12-15 — `POST /v1/permits/by-canonical-uids`: up to 500 permits per call
+
+pipeline PR #1977, merged 2026-12-15 17:44 UTC.
+
+- Body: `{"canonical_uids": [...]}` with 1 to 500 values. A JSON body, not
+  a query string, because `source_permit_id` values contain commas, pipes
+  and slashes.
+- Response: `items` holds one full permit object per canonical_uid found, in
+  request order (a duplicate is answered once), the same shape as
+  `GET /v1/permits/by-canonical-uid/{canonical_uid}`. `not_found` lists the
+  requested values with no servable permit, in request order.
+- More than 500 values is a `422`; a malformed canonical_uid is a `400`
+  that names it. Rate-limit weight: 1 per call.
+
+## 2026-12-15 — San Francisco: PermitSF permits added
+
+pipeline PR #1981, merged 2026-12-15 20:15 UTC.
+
+- **16,630 PermitSF permits** were loaded on 2026-12-15 as a second `sf`
+  source. Their `source_permit_id` values start with `permitsf_`.
+- Their parcel keys use the DBI feed's block-lot form (pipeline PR #1999,
+  merged 2026-12-16 02:06 UTC), so a PermitSF permit joins DBI permits on
+  the same lot. The rewrite of the stored rows' keys was reported for
+  2026-12-16; not verified here.
+
+## 2026-12-15 — Personal contact fields withheld when served
+
+These fields are now withheld from the `/v1` permit responses, the MCP
+tools, exports and the warehouse export:
+
+- **Detroit:** the `contact_name` and `contact_address` keys in
+  `description_extracted` (pipeline PR #1970, merged 2026-12-15 00:30 UTC).
+  The source does not say whose contact it is. `contact_business_name` is
+  still served.
+- **Owner fields:** the `owner_address` key (Mecklenburg County legacy
+  data: an owner's mailing address) and the `parcel_owner_name` key
+  (Orlando: the parcel record's owner, not the owner on the filing) in
+  `description_extracted`. Orlando's `owner_name` is served only where the
+  filing names an owner (`property_owner_name`); it no longer falls back to
+  the parcel owner (pipeline PR #1984, merged 2026-12-15 03:57 UTC).
+- **NYC legacy job filings, owner permittees (licence type OW):**
+  `contractor_phone` is not served (pipeline PR #1973, merged 2026-12-15
+  17:16 UTC); the warehouse export applies the same rule (pipeline PR
+  #1995, merged 2026-12-15 23:09 UTC).
+- **Public contractor data files:** the licensee registry's phone and email
+  are withheld, and each file marks `withheld: ["email", "phone"]` so an
+  absent value reads as "not published" (pipeline PR #1976, merged
+  2026-12-15 17:28 UTC).
+
+## 2026-12-14 — Fire-protection permit types move to `mep_fire`
+
+- pipeline PR #1958 (merged 2026-12-14 21:12 UTC): 63 source permit types
+  in 23 jurisdictions (about 98,121 permits, counted 2026-12-14) move to
+  `mep_fire`.
+- pipeline PR #1967 (merged 2026-12-14 23:58 UTC): a further 238 source
+  permit types in 54 jurisdictions (about 40,158 permits, counted
+  2026-12-14) move to `mep_fire`. Henderson, NV's two fire labels from the
+  retired source are not changed.
+- **When it takes effect.** Newly loaded and re-read permits follow the new
+  mapping from the merge. Stored permits change only when their
+  jurisdictions are re-normalized; whether that has run: not verified. Until
+  it has, `permit_type=mep_fire` does not return those stored permits, and
+  they keep their previous category.
+
+## 2026-12-14 — NYC legacy job filings: about 762,935 permits read as updated on 2026-12-13
+
+Data notice (documented in pipeline PR #1964, merged 2026-12-14 22:27 UTC).
+
+- On 2026-12-13 about 762,935 NYC permits from the legacy job filings
+  source were marked as seen that day, so `GET /v1/permits?updated_since=`
+  with a value before 2026-12-13 returns them. A normal weekly run of this
+  source touches about 400 to 1,000 permits.
+- Which fields changed on these permits that day is not established; the
+  evidence is that their content returned to the 2026-11-29 values.
+- `first_seen_after` is not affected.
+
+## 2026-11-12 — Non-construction permits flagged: `non_construction` and `exclude_non_construction`
+
+pipeline PR #1706, merged 2026-11-12 20:42 UTC.
+
+- **`non_construction`** (boolean) on permit responses from `/v1/permits`,
+  the single-permit routes and `/v1/permits/target`: `true` for a special
+  event, a fire-code operational or burn permit, or a temporary-use permit,
+  identified by an exact per-jurisdiction list of source permit types;
+  `false` on every other permit.
+- These permits are still returned by default. They carry no `cohort` /
+  `target_segment`.
+- **`exclude_non_construction`** (boolean query parameter, default `false`)
+  on `/v1/permits` and `/v1/permits/target` drops them.
+
+## 2026-08-31 — `filters_applied` reports what the query actually ran with
+
+- **`filters_applied.order_dir`** on `/v1/permits` reports the direction
+  applied. With `order_by=relevance`, which is always descending, it now
+  reads `"desc"` even when `asc` was requested (pipeline PR #1310, merged
+  2026-08-31 18:40 UTC). Rows, ordering and status codes are unchanged.
+- **`filters_applied.jurisdiction`** on `/v1/permits` and
+  `/v1/permits/target` lists the jurisdiction slugs the query ran on, and the
+  new **`filters_applied.jurisdiction_unknown`** lists slugs that were not
+  recognised and dropped (`null` when none were). Before, the echo repeated
+  the request (pipeline PR #1325, merged 2026-08-31 22:39 UTC).
+
+## 2026-08-07 — Remote MCP server: `POST /mcp`
+
+pipeline PR #1126, merged 2026-08-07 22:49 UTC.
+
+- A remote MCP endpoint at `POST /mcp` with five tools that need the `query`
+  scope: `search_permits`, `find_target_permits`, `get_permit`,
+  `get_coverage`, `list_segments`.
+- Each tool call runs against the same API with the caller's key, so
+  authentication, scope and metering are the API's own; the `/mcp` request
+  itself is not metered separately.
+
+## 2026-07-25 — `/v1/permits/target` max filters; `q` limits
+
+- **`roof_area_max`** and **`hvac_tonnage_max`** on `/v1/permits/target`
+  (inclusive), pairing with the existing `_min` parameters. A permit with
+  no estimate never matches either bound (pipeline PR #840, merged
+  2026-07-25 07:50 UTC).
+- **`q` with `order_by=valuation_usd`** on `/v1/permits` is a `422`
+  (`q_value_sort_unsupported`); use `order_by=issued_date` or
+  `order_by=relevance` with `q` (pipeline PR #845, merged 2026-07-25 12:58
+  UTC).
+- A `contractor` or `q` term too broad to answer within the query time
+  budget on `/v1/permits` returns a `504` that suggests a fuller firm name
+  or a jurisdiction or date filter (pipeline PR #841, merged 2026-07-25
+  11:00 UTC, for `contractor`; PR #844, merged 2026-07-25 12:54 UTC, for
+  `q`).
+
+## 2026-07-24 — `order_by=relevance`; future issue dates left out of `/v1/permits`
+
+pipeline PR #835, merged 2026-07-24 22:45 UTC.
+
+- **`order_by=relevance`** (opt-in) on `/v1/permits`: permits with a real
+  address and a non-placeholder valuation first, then newest `issued_date`.
+  Pages with `page` only; `cursor` with `order_by=relevance` is a `422`. The
+  default sort is still `issued_date`, newest first.
+- `/v1/permits` no longer lists permits whose `issued_date` is after
+  today. They stay readable by id.
+
 ## 2026-07-20 — `multifamily_mep` is now a filterable `target_segment`
 
 `multifamily_mep` (**Multifamily MEP** — multifamily mechanical, electrical, and
