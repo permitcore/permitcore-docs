@@ -174,10 +174,17 @@ and `/v1/permits/target` return.
 }
 ```
 
-- **`total_count`** is capped at 1,000 on selective-filter queries, and
-  jurisdiction-only queries use a fast row estimate. When
-  `total_count_is_estimate` or `has_more` is `true`, the true total exceeds
-  `total_count` — render it as `"1,000+"` if you surface it directly.
+- **`total_count`** depends on the query:
+  - **Selective-filter queries** (dates, type, value, ZIP, contractor and so
+    on) are counted exactly up to 1,000. Above that, `has_more` and
+    `total_count_is_estimate` are both `true` and `total_count` is a lower
+    bound: render it as `"1,000+"`.
+  - **Place-only queries** (`jurisdiction`; on `/v1/permits/target` also
+    `state` or `metro_cbsa`) count smaller places exactly and estimate larger
+    places from table statistics. An estimate (`total_count_is_estimate:
+    true`, `has_more: false`) can be above **or below** the true total:
+    render it as approximate (for example `"≈287,000"`), never as `"N+"`.
+  - `total_count_is_estimate: false` means `total_count` is an exact count.
 - **Offset paging** (both endpoints): pass `page` + `per_page`.
 - **Keyset / cursor paging** (`/v1/permits` only): pass the prior response's
   `pagination.next_cursor` back as the `cursor` query parameter to page deep or

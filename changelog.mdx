@@ -3,6 +3,30 @@ title: "Changelog"
 description: "Versioned release notes for the PermitCore API + docs site."
 ---
 
+## 2026-12-18 — `total_count` was wrong on place-only queries for about 61 places
+
+- **What was wrong.** A list query filtered by place only — `jurisdiction` on
+  `/v1/permits`; `jurisdiction`, `state` or `metro_cbsa` on
+  `/v1/permits/target` — reported the size of the whole permits table (about
+  34.7 million) as `total_count` for any place outside the database's
+  statistics of most common places. Those are the smaller places: about 61 on
+  `/v1/permits` and about 11 on `/v1/permits/target`. A request naming one
+  larger and one smaller place left the smaller place out of the total. The
+  response marked the figure `total_count_is_estimate: true`, but it was not
+  an estimate of that place at all.
+- **Since when.** `/v1/permits` from 2026-05-04 (pipeline PR #10);
+  `/v1/permits/target` from 2026-05-08 (pipeline PR #32). Fixed 2026-12-18 in
+  pipeline PR #2121 (merged 21:20 UTC, live 21:53 UTC).
+- **Now.** Smaller places are counted exactly, over the request's own filters
+  (`total_count_is_estimate: false`). Larger places keep a fast estimate from
+  table statistics, which can be above or below the true total.
+- **Not affected:** the rows returned (always correct), queries with a
+  selective filter (dates, type, value, ZIP, contractor and so on),
+  `/v1/territory`, the single-permit routes, feeds and exports.
+- **Docs correction.** The permits reference said the true total always
+  exceeds an estimated `total_count`. That holds only for the capped
+  `"1,000+"` count; an estimate can be above or below. Corrected.
+
 ## 2026-12-17 — Docs corrections: exports, cadence, precision, counts
 
 These pages said things the API and our measurements do not support. Each
