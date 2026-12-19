@@ -20,6 +20,17 @@ description: "Versioned release notes for the PermitCore API + docs site."
 - **Now.** Smaller places are counted exactly, over the request's own filters
   (`total_count_is_estimate: false`). Larger places keep a fast estimate from
   table statistics, which can be above or below the true total.
+- **A place's first request.** Until pipeline PR #2125 (live 23:38 UTC), the
+  first request for a smaller place could run out of time and return an
+  estimate instead of the exact count. It now gets a longer time allowance
+  and returns the exact count.
+- **Larger places with certain filters.** `exclude_non_construction` and
+  `order_by=valuation_usd` (which keeps only reliable valuations), and on
+  `/v1/permits/target` also `segmented_only`, `cohort`, `parcel_joined` and
+  `measured_valuation_only`, cut rows the table statistics cannot see. For a larger place the estimate ignored them and
+  reported roughly the whole place. Since pipeline PR #2123, these requests
+  use the capped count instead: exact up to 1,000, above that `"1,000+"`
+  (`has_more: true`, `total_count_is_estimate: true`).
 - **Not affected:** the rows returned (always correct), queries with a
   selective filter (dates, type, value, ZIP, contractor and so on),
   `/v1/territory`, the single-permit routes, feeds and exports.
