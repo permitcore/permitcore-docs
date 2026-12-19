@@ -184,7 +184,17 @@ and `/v1/permits/target` return.
     places from table statistics. An estimate (`total_count_is_estimate:
     true`, `has_more: false`) can be above **or below** the true total:
     render it as approximate (for example `"≈287,000"`), never as `"N+"`.
+  - **A large place under a filter its size estimate cannot see**
+    (`exclude_non_construction=true` or `order_by=valuation_usd`; on
+    `/v1/permits/target` also a segment or `cohort` filter) is counted like a
+    selective-filter query, not estimated: exact up to 1,000, then `"1,000+"`
+    (pipeline PR #2123, 2026-12-19).
   - `total_count_is_estimate: false` means `total_count` is an exact count.
+  - `total_count` is always an integer; `"1,000+"` is how to display it, never
+    what the API sends.
+- **When to stop paging:** past the 1,000-row cap `has_more` stays `true` and
+  `next_page` keeps advancing, so stop when a page returns fewer than
+  `per_page` items (or, on `/v1/permits`, when `next_cursor` is `null`).
 - **Offset paging** (both endpoints): pass `page` + `per_page`.
 - **Keyset / cursor paging** (`/v1/permits` only): pass the prior response's
   `pagination.next_cursor` back as the `cursor` query parameter to page deep or
