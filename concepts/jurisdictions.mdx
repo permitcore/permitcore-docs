@@ -75,9 +75,14 @@ returns `404` for these slugs. We do not publish dates for these.
 Browse the metro pages on the live coverage map:
 <a href="https://permitcore.io/coverage">permitcore.io/coverage</a>.
 
-A complete machine-readable list is available in the cohort-distribution
-endpoint's behavior: any slug that returns `200` (vs `404`) is a jurisdiction
-PermitCore has data for.
+The place slugs behind the metro pages are listed, derived from the list
+the pages are built from, at
+<a href="https://permitcore.io/quickstart#slugs">permitcore.io/quickstart</a>.
+The API serves more released jurisdictions than have metro pages, and it has
+no endpoint that lists them yet. On `/v1/permits`, if none of the slugs you
+pass is known the API answers `422`
+[`unknown-jurisdiction`](/errors/unknown-jurisdiction) rather than an empty
+list.
 
 ## Related
 

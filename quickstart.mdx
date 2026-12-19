@@ -124,6 +124,81 @@ Want the per-segment counts for a jurisdiction instead of the permit rows? Use
   </Card>
 </CardGroup>
 
+## Page through results
+
+Step with `page` (up to 500 rows a page with `per_page`). Stop when a page comes
+back with fewer than `per_page` items: once a query passes the 1,000-row count
+cap, `has_more` stays `true` and `next_page` keeps advancing, so `next_page`
+alone never ends the loop. Each page is one request against your quota. On
+`/v1/permits`, pass `pagination.next_cursor` back as `cursor` to page deep; it is
+`null` on the last page.
+
+```python Python
+import os
+import requests
+
+URL = "https://api.permitcore.io/v1/permits/target"
+HEADERS = {"Authorization": f"Bearer {os.environ['PERMITCORE_API_KEY']}"}
+params = {"jurisdiction": "nyc", "target_segment": "commercial_alteration", "per_page": 100, "page": 1}
+
+while True:
+    resp = requests.get(URL, params=params, headers=HEADERS, timeout=30)
+    resp.raise_for_status()
+    body = resp.json()
+    for permit in body["items"]:
+        ...  # your code
+    if len(body["items"]) < params["per_page"] or body["pagination"]["next_page"] is None:
+        break
+    params["page"] = body["pagination"]["next_page"]
+```
+
+`pagination.total_count` is always an integer. With `has_more: true` there are
+more matches than it says (render `"1,000+"`); with `total_count_is_estimate:
+true` and `has_more: false` it is an estimate of a place's size. See
+[GET /v1/permits](/api-reference/permits) for every case.
+
+## Errors
+
+Every error is RFC 9457 `application/problem+json`: branch on `type`, quote
+`request_id` when you write to us. Over your limit you get `429` with
+`quota_kind` (`daily` or `monthly`) and a `Retry-After` header in seconds. A
+refused request still counts toward the limit, so wait for `Retry-After` instead
+of retrying in a loop. The full list is on the [errors page](/errors).
+
+## Use it from an AI assistant (MCP)
+
+PermitCore runs a remote MCP server at `POST https://api.permitcore.io/mcp`:
+JSON-RPC 2.0 over HTTP, one message per request (batches are refused).
+Authenticate with the same `Authorization: Bearer` key as the REST API.
+
+- Any key can connect and list the tools (`initialize`, `tools/list`). Calling a
+  tool (`tools/call`) needs a Pro or Enterprise key; a Free key gets `403`
+  [`mcp-requires-pro`](/errors/mcp-requires-pro).
+- Five tools: `search_permits`, `find_target_permits`, `get_permit`,
+  `get_coverage`, `list_segments`.
+- Each tool call runs against the REST API with your key and is metered once, at
+  that endpoint's normal weight; the `/mcp` request itself is not metered.
+
+```bash
+curl -X POST "https://api.permitcore.io/mcp" \
+  -H "Authorization: Bearer $PERMITCORE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
+```
+
+## Spec, slugs and status
+
+- **OpenAPI:** the API serves its own spec at
+  <a href="https://api.permitcore.io/openapi.json">api.permitcore.io/openapi.json</a>
+  (no key needed), browsable at
+  <a href="https://api.permitcore.io/docs">api.permitcore.io/docs</a>.
+- **Slugs:** segment slugs are on [Cohorts](/concepts/cohorts) and in the spec's
+  `target_segment` parameter. Place slugs for the metro pages are listed on
+  <a href="https://permitcore.io/quickstart#slugs">permitcore.io/quickstart</a>;
+  see [Jurisdictions](/concepts/jurisdictions).
+- **Status:** there is no public status page yet. If a call fails, send us its
+  `request_id`.
+
 ## Need help
 
 - Open the [API reference](/api-reference/introduction) for endpoint

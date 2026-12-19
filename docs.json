@@ -54,6 +54,7 @@
               "errors/invalid-credentials",
               "errors/invalid-api-key",
               "errors/missing-scope",
+              "errors/mcp-requires-pro",
               "errors/not-found",
               "errors/unknown-jurisdiction",
               "errors/permit-not-found",
