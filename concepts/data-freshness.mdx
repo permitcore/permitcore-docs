@@ -106,6 +106,18 @@ object (`{is_placeholder, oob}`) reporting the PLUTO parcel-data
 presence + DQ status with the same SD-039 semantic. That object is
 **`null` on the list endpoint by design**.
 
+### Known issue: points looked up without the city (December 2026)
+
+Some sources publish only the street line of an address. For those
+permits, the paid geocoder was sent the street alone, without the city,
+so the point may be in another town. No `dq_flags` field marks these
+points, and a `bbox` filter can miss these permits or match them in the
+wrong place. You can recognise them: `geocode_source` is `geocodio` (or
+`sibling_fill`, a copy of such a point) and `address_full` does not end
+in a state, with or without a ZIP code. We are clearing these points.
+Once a point is cleared, `lat` and `lng` are `null` and the permit reads
+as not located.
+
 ## How freshness interacts with your billing
 
 Monthly quotas are a **trailing 30-day window**: capacity frees up as
